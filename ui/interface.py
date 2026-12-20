@@ -13,8 +13,11 @@ import os
 from typing import Optional, Tuple
 import numpy as np
 import matplotlib.pyplot as plt
+from io import BytesIO
+from PIL import Image
 import streamlit as st
 from state.session_state_manager import reset_all_state, reset_triggered_flags
+from core.pixel_result import fetch_image
 from core.image_io import load_image, prepare_image_for_download
 from utils.constants import IMAGE_TYPES, DEFAULT_SAVE_FORMAT, DEFAULT_MIME_TYPE, DEFAULT_CHANNELS
 from core.histogram import generate_histogram_figure
@@ -49,11 +52,32 @@ def build_sidebar() -> None:
     with st.sidebar:
         st.header("Image Loading")
         st.info("Processing very large images may consume significant memory/time.")
-        uploaded_file = st.file_uploader(
-            "Choose an image...",
-            type=IMAGE_TYPES,
-            key="main_uploader"
-        )
+        source = st.radio("Image source", ["Local file", "PixelDojo / PixelRouter"])
+        uploaded_file = None
+        if source == "Local file":
+            uploaded_file = st.file_uploader(
+                "Choose an image...", type=IMAGE_TYPES, key="main_uploader"
+            )
+        else:
+            with st.form("pixel_import", clear_on_submit=True):
+                st.caption("Only use links you can share with this server. "
+                           "Import fetches an existing image. Never enter an API key.")
+                raw = st.text_area("Image URL or completed job JSON", max_chars=131072)
+                if st.form_submit_button("Import image"):
+                    try:
+                        suffix, data = fetch_image(raw)
+                        with Image.open(BytesIO(data)) as result:
+                            if result.width * result.height > 25000000:
+                                raise ValueError("Image exceeds 25 megapixels.")
+                            img = result.convert("RGB")
+                    except (OSError, ValueError, Image.DecompressionBombError):
+                        st.error("Unable to import. Check the completed result, link "
+                                 "and size (32 MiB, 25 megapixels maximum).")
+                    else:
+                        st.session_state.original_image = img
+                        reset_all_state()
+                        st.session_state.image_filename = "result" + suffix
+                        st.rerun()
 
         if uploaded_file:
             is_new_upload = (st.session_state.original_image is None or
