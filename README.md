@@ -205,3 +205,12 @@ image-editor/
 
 ---
 Made with ❤️ by @josefdc
+
+### Import an existing image
+
+Under Image Loading, select PixelDojo / PixelRouter. Paste a finished image link
+or completed job JSON, then select Import image. Only the first image is loaded.
+The editor server receives the pasted text and requests the image from the
+provider. Use a trusted deployment, keep private links private and never paste a
+key. PNG, JPEG and WebP are supported up to 32 MiB and 25 megapixels. No
+generation request is made. For an expired or unsupported link, use Local file.
