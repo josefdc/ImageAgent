@@ -2,9 +2,17 @@
 
 import json
 from http.client import HTTPSConnection, HTTPException
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 HOSTS = {"pixelrouter.ai", "pixeldojo.ai", "cdn.pixeldojo.ai", "temp.pixeldojo.ai"}
+# Live PixelRouter jobs may point at signed supplier files. Allow these
+# routes only for the single-output receipt shape, never arbitrary URLs.
+DELIVERY_PATHS = {
+    "im.runware.ai": "/image/",
+    "api.pruna.ai": "/v1/predictions/delivery/",
+    "cdn.wavespeed.ai": "/",
+    "d2h7xmz5gqybh9.cloudfront.net": "/output/",
+}
 LIMIT = 32 * 1024 * 1024
 
 
@@ -16,6 +24,7 @@ def image_url(raw):
     if not isinstance(raw, str) or len(raw) > 131072:
         raise ValueError(invalid)
     url = raw.strip()
+    live_result = False
     if url.startswith("{"):
         try:
             job = json.loads(url)
@@ -29,6 +38,7 @@ def image_url(raw):
                 url = images[0]
             else:
                 url = result
+                live_result = job.get("sandbox") is False and job.get("type") == "image"
         except (ValueError, KeyError, RecursionError):
             raise ValueError(invalid) from None
     if (
@@ -41,11 +51,16 @@ def image_url(raw):
     if url.startswith("/media/"):
         url = "https://pixelrouter.ai" + url
     parts = urlsplit(url)
+    prefix = DELIVERY_PATHS.get(parts.netloc) if live_result else None
+    path = unquote(parts.path)
     if (
         parts.scheme != "https"
-        or parts.netloc not in HOSTS
+        or (parts.netloc not in HOSTS and not prefix)
+        or (prefix and (not parts.path.startswith(prefix) or parts.path == prefix))
+        or any(piece in (".", "..") for piece in path.split("/"))
+        or "\\" in path
         or parts.path in ("", "/")
-        or parts.path.startswith(("//", "/api/", "/v1/", "/dashboard"))
+        or (not prefix and path.startswith(("//", "/api/", "/v1/", "/dashboard")))
     ):
         raise ValueError(invalid)
     return parts

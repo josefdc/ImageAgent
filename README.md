@@ -213,4 +213,8 @@ or completed job JSON, then select Import image. Only the first image is loaded.
 The editor server receives the pasted text and requests the image from the
 provider. Use a trusted deployment, keep private links private and never paste a
 key. PNG, JPEG and WebP are supported up to 32 MiB and 25 megapixels. No
-generation request is made. For an expired or unsupported link, use Local file.
+generation request is made. For a live PixelRouter result on a supplier CDN,
+paste the complete job JSON. The server can download signed output files from
+Runware, Pruna, WaveSpeed and the configured CloudFront distribution. Direct
+links remain limited to PixelDojo and PixelRouter. For an expired or unsupported
+link, use Local file.
