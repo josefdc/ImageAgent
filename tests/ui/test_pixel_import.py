@@ -38,8 +38,13 @@ def test_import_updates_both_images_and_preserves_them_on_failure():
             for key in ("original_image", "processed_image"):
                 assert app.session_state[key].tobytes() == picture.tobytes()
 
+        app.slider(key="brightness_slider").set_value(-50).run()
+        assert not app.exception
+        edited = app.session_state["processed_image"].tobytes()
+        assert edited != picture.tobytes()
+
         submit({"status": "pending"})
         assert app.error
         assert connect.call_count == 3
-        for key in ("original_image", "processed_image"):
-            assert app.session_state[key].tobytes() == picture.tobytes()
+        assert app.session_state["original_image"].tobytes() == picture.tobytes()
+        assert app.session_state["processed_image"].tobytes() == edited
